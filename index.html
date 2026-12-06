@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quase — Entre Bares e Forrós</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* VOICE: simples, cara de jogo feito por dois estudantes
+   IDEA: joguinho em pixel art, tipo videogame antigo
+   PICTURE: o próprio jogo, pixelado
+   COLOUR and TYPE: noite azul, amarelo de lâmpada, vermelho; Press Start 2P
+   LAYOUT: título, jogo, caixa de texto e botões */
+:root{color-scheme:light dark;--bg:light-dark(#f3e6cc,#151a33);--ink:light-dark(#2a1a10,#f3e6cc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:12px/1.9 "Press Start 2P",monospace;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:900px;margin:0 auto;padding:16px 12px}
+h1{font-size:clamp(18px,4vw,28px);margin:0 0 4px;color:#d6312b}
+.sub{margin:0 0 12px;font-size:10px;opacity:.75}
+.stage{position:relative;border:4px solid #000;background:#000}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:16px;background:rgba(0,0,0,.7);color:#fff}
+.ov[hidden]{display:none}
+.ov h2{margin:0;font-size:clamp(22px,6vw,40px);color:#ffc93c}
+.ov p{margin:0;max-width:32em;font-size:clamp(9px,1.8vw,12px)}
+button{font:12px "Press Start 2P",monospace;min-height:44px;padding:0 16px;border:3px solid #000;background:#ffc93c;color:#000;cursor:pointer}
+button:focus-visible{outline:3px solid #d6312b;outline-offset:2px}
+.dlg{margin-top:10px;border:4px solid #000;background:#fff;color:#000;padding:10px 12px;min-height:84px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.who{color:#d6312b}
+.txt{flex:1 1 280px}
+.ctrl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.ctrl button{min-width:70px;touch-action:none;user-select:none}
+.small{font-size:9px;opacity:.7;text-align:center}
+</style>
+<div class="wrap">
+<h1>QUASE</h1>
+<p class="sub">um jogo de Madson e Ketully</p>
+<div class="stage">
+<canvas id="cv" width="320" height="180"></canvas>
+<div class="ov" id="ovStart"><h2>QUASE</h2><p>Ele, de Milhã. Ela, do Oiticica. Mesmo forró, mesmas festas. Nunca se esbarraram.</p><button id="bStart">COMEÇAR</button></div>
+<div class="ov" id="ovEnd" hidden><h2>FINALMENTE!</h2><p>Desde então, a gente faz quase tudo junto.</p><button id="bAgain">JOGAR DE NOVO</button></div>
+</div>
+<div class="dlg"><div class="txt"><div class="who" id="who"></div><div id="say">Aperte COMEÇAR.</div></div><button id="bNext" hidden>OK ▸</button></div>
+<div class="ctrl">
+<button id="bL" aria-label="Andar para a esquerda">◀</button>
+<button id="bR" aria-label="Andar para a direita">▶</button>
+</div>
+<p class="small">Setas ou A/D para andar · Espaço para continuar</p>
+</div>
+
+<script>
+{
+const cv=document.getElementById('cv'),c=cv.getContext('2d'),W=320,H=180,G=150;
+const $=id=>document.getElementById(id);
+const who=$('who'),say=$('say'),bNext=$('bNext');
+let scene='title',lines=[],li=0,onDone=null,t=0,keys={};
+const P={x:30,dir:1,step:0},Q={x:270,dir:-1,step:0,state:'here'};
+let friends=[];
+
+
+/* diálogo */
+function talk(ls,done){lines=ls;li=0;onDone=done;show()}
+function show(){who.textContent=lines[li][0];say.textContent=lines[li][1];bNext.hidden=false;bNext.focus({preventScroll:true})}
+function next(){if(!lines.length)return;li++;if(li<lines.length)show();else{lines=[];bNext.hidden=true;const d=onDone;onDone=null;d&&d()}}
+function hint(w,s){lines=[];bNext.hidden=true;who.textContent=w;say.textContent=s}
+bNext.onclick=next;
+
+/* desenho simples */
+const R=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)};
+function word(s,x,y,col,size){c.font=(size||8)+'px "Press Start 2P",monospace';c.fillStyle=col;c.textAlign='center';c.fillText(s,Math.round(x),Math.round(y))}
+// Madson: cabelo escuro bagunçado, camisa preta
+function madson(x,y,o={}){
+ const st=Math.floor(o.step||0)%2,d=o.dir||1;
+ R(x-6,y-1,12,2,'rgba(0,0,0,.3)');
+ R(x-4,y-10,3,10,'#2b3a5c');R(x+1,y-10+(st?1:0),3,10-(st?1:0),'#2b3a5c');
+ R(x-5,y-22,10,12,'#111');R(x-3,y-20,6,4,'#ddd');
+ R(x-4,y-30,8,8,'#e2a77f');
+ R(x-5,y-33,10,4,'#2a1a12');R(x-5,y-31,2,3,'#2a1a12');R(x+3,y-34,2,2,'#2a1a12');R(x-2,y-35,3,2,'#2a1a12');
+ R(x+(d>0?1:-2),y-27,1,1,'#000');
+ if(o.label!==false)word('MADSON',x,y-38,'#ffc93c',6);
+}
+// Ketully: cabelo ruivo cacheado, óculos, blusa preta
+function ketully(x,y,o={}){
+ const st=Math.floor(o.step||0)%2,d=o.dir||1;
+ R(x-6,y-1,12,2,'rgba(0,0,0,.3)');
+ R(x-4,y-10,3,10,'#222');R(x+1,y-10+(st?1:0),3,10-(st?1:0),'#222');
+ R(x-6,y-30,12,12,'#b8341f');
+ R(x-5,y-22,10,12,'#111');
+ R(x-4,y-30,8,8,'#f0b48f');
+ R(x-6,y-34,12,5,'#c43d22');R(x-7,y-31,3,10,'#c43d22');R(x+4,y-31,3,10,'#c43d22');R(x-4,y-35,3,1,'#d9512e');R(x+1,y-35,3,1,'#d9512e');
+ R(x-3,y-28,3,2,'#9ab');R(x+1,y-28,3,2,'#9ab');R(x+(d>0?2:-2),y-27,1,1,'#000');
+ if(o.label!==false)word('KETULLY',x,y-39,'#ff8fb3',6);
+}
+function npc(x,y,col,bob){R(x-4,y-10,8,10,'#333');R(x-5,y-22-bob,10,12,col);R(x-4,y-30-bob,8,8,'#c98a63');R(x-4,y-32-bob,8,3,'#3a2416')}
+function lamps(y){for(let x=10;x<W;x+=24)R(x,y,3,3,(Math.floor(t*3)+x/24)%2<1?'#ffe9a3':'#c98a2a')}
+function bar(x0,city,sub,kid){
+ R(x0,0,160,G,'#3a2457');R(x0+15,30,130,70,'#8a4b2c');
+ for(let i=0;i<6;i++)R(x0+25+i*18,45,6,14,['#3f8f4f','#c9a227','#7a2a1f'][i%3]);
+ R(x0+25,60,110,2,'#5b331e');
+ R(x0+110,70,20,28,'#111');R(x0+115,75,10,10,'#444');
+ R(x0+20,8,120,16,'#ffc93c');word(city,x0+80,20,'#000',8);
+ R(x0,G,160,H-G,'#7b4a2a');R(x0+15,G-18,130,18,'#5b331e');
+ kid(x0+60,G-4,{label:false});
+ word(sub,x0+80,G+18,'#fff',5);
+}
+function drawIntro(){
+ bar(0,'MILHÃ','bar da mãe: Picanha da Ivana',madson);
+ bar(160,'OITICICA','bar da família',ketully);
+ R(159,0,2,H,'#ffc93c');
+}
+function drawForro(){
+ R(0,0,W,G,'#14204f');lamps(12);
+ R(190,40,110,60,'#3a1f14');R(196,46,98,14,'#d6312b');word('FORRÓ',245,57,'#ffc93c',8);
+ for(let i=0;i<3;i++)npc(215+i*30,96,['#ffc93c','#fff','#3f8f4f'][i],Math.floor(t*6+i)%2);
+ R(0,G,W,H-G,'#6b4026');
+ [90,130,160].forEach((x,i)=>npc(x,G+6,['#3f8f4f','#c9a227','#7a2a1f'][i],Math.floor(t*5+i)%2));
+}
+function drawFesta(){
+ R(0,0,W,G,'#2a1c3e');lamps(20);
+ R(110,110,100,6,'#eee');R(115,116,3,30,'#999');R(202,116,3,30,'#999');
+ R(125,100,8,10,'#3f8f4f');R(150,104,6,6,'#c9a227');R(180,100,12,10,'#d6312b');
+ R(0,G,W,H-G,'#5a3a26');
+ for(let i=0;i<4;i++){R(30+i*80,G-14,10,3,'#d6312b');R(30+i*80,G-24,3,24,'#d6312b');R(37+i*80,G-11,3,11,'#d6312b')}
+}
+function drawUfc(){
+ R(0,0,W,G,'#e9e9e6');R(0,8,W,3,'#fff');R(40,6,60,4,'#fff');R(200,6,60,4,'#fff');
+ R(20,20,30,12,'#ddd');R(260,24,40,10,'#ddd');
+ R(110,30,100,16,'#1e2a6b');word('UFC QUIXADÁ',160,42,'#fff',6);
+ R(0,G,W,H-G,'#9a9a95');
+ for(let r=0;r<2;r++)for(let k=0;k<5;k++){const x=30+k*60,y=G-40+r*30;R(x,y,14,12,'#2f62d6');R(x,y+12,14,3,'#2f62d6');R(x+16,y+8,14,3,'#eee')}
+}
+
+/* cenas */
+function go(s){
+ scene=s;P.x=30;P.dir=1;Q.state='here';Q.dir=-1;keys={};friends=[];
+ if(s==='intro')talk([['MADSON','No bar da minha mãe, em Milhã, o forró começava cedo.'],['KETULLY','No bar da minha família, no Oiticica, também.'],['','Aviões, Vicente Nery, Toca do Vale, Desejo de Menina, Mastruz com Leite... E os dois nem sabiam que o outro existia.']],()=>go('forro'));
+ if(s==='forro'){Q.x=270;hint('FASE 1: O FORRÓ','Leve o Madson até a Ketully.')}
+ if(s==='festa'){Q.x=280;hint('FASE 2: A FESTA','Festa de amigos em comum. Dessa vez vai!')}
+ if(s==='ufc'){Q.x=220;hint('FASE 3: QUIXADÁ','Design Digital na UFC. Trabalho em grupo.')}
+}
+function update(dt){
+ if(!['forro','festa','ufc'].includes(scene)||lines.length)return;
+ const v=(keys.r?1:0)-(keys.l?1:0);
+ if(v){P.x=Math.max(8,Math.min(W-6,P.x+v*70*dt));P.dir=v;P.step+=dt*8}
+ const d=Q.x-P.x;
+ if(scene==='ufc'){if(d<18&&Q.state==='here'){Q.state='met';
+  talk([['KETULLY','Tu é de onde?'],['MADSON','De Milhã. E tu?'],['KETULLY','Do Oiticica!'],['MADSON','Minha mãe tem bar lá em Milhã.'],['KETULLY','A minha família também tem bar!'],['MADSON','Então tu cresceu ouvindo Aviões...'],['KETULLY','...e Risca Faca no último volume!'],['','Os dois estiveram nos mesmos lugares a vida toda. Só faltava se esbarrar.']],()=>{scene='end';$('ovEnd').hidden=false;$('bAgain').focus()})}return}
+ if(Q.state==='here'&&d<35){Q.state='leaving';Q.dir=1;
+  if(scene==='festa')friends=[0,1,2].map(i=>({x:W+10+i*16,col:['#ffc93c','#3f8f4f','#2f62d6'][i]}));
+  hint('QUASE!',scene==='forro'?'Ela saiu bem na hora em que ele chegou. Siga ▶':'Os amigos eram os mesmos. O esbarrão, não. Siga ▶')}
+ if(Q.state==='leaving'){Q.x+=90*dt;Q.step+=dt*10;if(Q.x>W+20)Q.state='gone'}
+ friends.forEach(f=>f.x-=60*dt);
+ if(Q.state==='gone'&&P.x>W-12)go(scene==='forro'?'festa':'ufc');
+}
+function draw(){
+ c.clearRect(0,0,W,H);
+ if(scene==='title'||scene==='intro'){drawIntro();return}
+ if(scene==='forro')drawForro();
+ if(scene==='festa')drawFesta();
+ if(scene==='ufc'||scene==='end')drawUfc();
+ if(Q.state!=='gone')ketully(Q.x,G+14,{dir:Q.dir,step:Q.state==='leaving'?Q.step:0});
+ madson(P.x,G+16,{dir:P.dir,step:P.step});
+ friends.forEach((f,i)=>{npc(f.x,G+18,f.col,Math.floor(t*8+i)%2);if(i===1)word('AMIGOS',f.x,G-20,'#fff',5)});
+ if(Q.state==='gone'&&scene!=='ufc'&&Math.floor(t*3)%2)word('▶',W-10,G-10,'#ffc93c',8);
+ if(scene==='end'){R(186,G-12,8,6,'#ff5a7a');R(184,G-14,4,4,'#ff5a7a');R(192,G-14,4,4,'#ff5a7a')}
+}
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;t+=dt;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* controles */
+$('bStart').onclick=()=>{$('ovStart').hidden=true;go('intro')};
+$('bAgain').onclick=()=>{$('ovEnd').hidden=true;go('intro')};
+addEventListener('keydown',e=>{
+ if(['ArrowLeft','a','A'].includes(e.key)){keys.l=1;e.preventDefault()}
+ if(['ArrowRight','d','D'].includes(e.key)){keys.r=1;e.preventDefault()}
+ if((e.key===' '||e.key==='Enter')&&lines.length&&document.activeElement!==bNext){e.preventDefault();next()}
+});
+addEventListener('keyup',e=>{if(['ArrowLeft','a','A'].includes(e.key))keys.l=0;if(['ArrowRight','d','D'].includes(e.key))keys.r=0});
+const hold=(b,k)=>{b.addEventListener('pointerdown',e=>{keys[k]=1;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=0))};
+hold($('bL'),'l');hold($('bR'),'r');
+}
+</script>
+</body>
+</html>
